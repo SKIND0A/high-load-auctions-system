@@ -1,10 +1,23 @@
+# Имя проекта изолирует сети, контейнеры и вольюмы для каждого контура
+name: auction-${APP_ENV}
+
 services:
   app:
     image: ${IMAGE_TAG}
+    container_name: auction-app-${APP_ENV}
     restart: always
     env_file: .env
     ports:
       - "${APP_PORT}:8080"
+    environment:
+      - APP_ENV=${APP_ENV}
+      - DB_HOST=postgres
+      - DB_PORT=5432
+      - DB_USER=${DB_USER}
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME}
+      - REDIS_ADDR=redis:6379
+      - RABBITMQ_URL=amqp://${RABBITMQ_DEFAULT_USER:-guest}:${RABBITMQ_DEFAULT_PASS:-guest}@rabbitmq:5672/
     depends_on:
       postgres:
         condition: service_healthy
@@ -15,11 +28,14 @@ services:
 
   postgres:
     image: postgres:16-alpine
+    container_name: auction-postgres-${APP_ENV}
     restart: always
     environment:
       POSTGRES_USER: ${DB_USER}
       POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: ${DB_NAME}
+    ports:
+      - "${DB_PORT}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -30,16 +46,18 @@ services:
 
   redis:
     image: redis:7-alpine
+    container_name: auction-redis-${APP_ENV}
     restart: always
     ports:
       - "${REDIS_PORT}:6379"
 
   rabbitmq:
     image: rabbitmq:3-management-alpine
+    container_name: auction-rabbitmq-${APP_ENV}
     restart: always
     ports:
       - "${RABBITMQ_PORT}:5672"
-      - "15672:15672"
+      - "${RABBITMQ_UI_PORT}:15672"
 
 volumes:
   pgdata:

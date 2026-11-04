@@ -41,8 +41,32 @@ func New(output io.Writer) Logger {
 func (l *appLogger) appendFields(event *zerolog.Event, fields ...map[string]any) *zerolog.Event {
 	for _, f := range fields {
 		for k, v := range f {
-			event -= event.Interface(k, v)
+			event = event.Interface(k, v)
 		}
 	}
 	return event
+}
+
+func (l *appLogger) Info(ctx context.Context, msg string, fields ...map[string]any){
+	event := l.logger.Info().Str("trace_id", TraceIDFromContext(ctx))
+	event = l.appendFields(event, fields...)
+	event.Msg(msg)
+}
+
+func (l *appLogger) Error(ctx context.Context, msg string, err error, fields ...map[string]any){
+	event := l.logger.Error().Str("trace_id", TraceIDFromContext(ctx))
+	if err != nil{
+		event = event.AnErr("error", err)
+	}
+	event = l.appendFields(event, fields...)
+	event.Msg(msg)
+}
+
+func (l *appLogger) Fatal(ctx context.Context, msg string, err error, fields ...map[string]any){
+	event := l.logger.Fatal().Str("trace_id", TraceIDFromContext(ctx))
+	if err != nil{
+		event = event.AnErr("error", err)
+	}
+	event = l.appendFields(event, fields...)
+	event.Msg(msg)
 }

@@ -11,7 +11,7 @@ type Auction struct {
 	StartPrice         int64
 	CurrentPrice       int64
 	MinStep            int64
-	RecervePrice       int64
+	ReservePrice       int64
 	StartAt, EndAt     time.Time
 	WinnerID *string
 	CreatedAt, UpdatedAt time.Time

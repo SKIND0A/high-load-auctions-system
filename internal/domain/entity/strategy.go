@@ -8,7 +8,4 @@ type AucStateUpdate struct{
 	AuctionFinished bool
 }
 
-type AucStrategy interface {
-	ValidateSettings(rawSettings []byte) error // Checking config auc when creating
-	ValidateBid(auction *Auction, bid *Bid) (*AucStateUpdate, error) // Checking bid during trading
-}
+

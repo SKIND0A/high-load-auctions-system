@@ -12,6 +12,7 @@ import (
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction/strategies"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/logger"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/postgres"
+	"github.com/SKIND0A/high-load-auctions-system/pkg/redis"
 )
 
 func main() {
@@ -43,5 +44,17 @@ func main() {
 	auctionService := auction.NewService(aucRepo, accRepo, strategyMap, log)
 	_ = auctionService
 
+	// REDIS
+	redisAddr := os.Getenv("REDIS_ADDR")
+	redisPass := os.Getenv("REDIS_PASSWORD")
+
+	redisClient, err := redis.NewClient(ctx, redisAddr,redisPass,0)
+	if err != nil{
+		log.Fatal(ctx, "failed connect to redis", err)
+	}
+	defer redisClient.Close()
+	_ = redisClient
+
+	
 	log.Info(ctx, "auction service initialized successfully")
 }

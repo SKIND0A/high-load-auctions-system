@@ -2,9 +2,10 @@ package usecase
 
 import (
 	"context"
+	"time"
 
+	"github.com/SKIND0A/high-load-auctions-system/internal/adapter/repository/broker/rabbit"
 	"github.com/SKIND0A/high-load-auctions-system/internal/domain/entity"
-
 )
 
 type AccountRepository interface {
@@ -20,6 +21,15 @@ type AuctionRepository interface {
 }
 
 type AucStrategy interface {
-	ValidateSettings(rawSettings []byte) error                       // Checking config auc when creating
+	ValidateSettings(rawSettings []byte) error                                            // Checking config auc when creating
 	ValidateBid(auction *entity.Auction, bid *entity.Bid) (*entity.AucStateUpdate, error) // Checking bid during trading
+}
+
+type BidCacheRepositry interface {
+	SaveAuctionState(ctx context.Context, auc *entity.Auction) error
+	PlaceBid(ctx context.Context, auctionID, bidderID string, amount int64, now time.Time) error
+}
+
+type BidEventPublish interface {
+	PublishBidPlaced(ctx context.Context, event rabbit.BidPlacedEvent) error
 }

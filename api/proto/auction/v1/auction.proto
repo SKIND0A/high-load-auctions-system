@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package auction.v1;
+
+option go_package = "github.com/SKIND0A/high-load-auctions-system/pkg/pb/auction/v1;auctionv1";
+
+import "google/protobuf/timestamp.proto";
+
+service AuctionService {
+  rpc CreateAuction(CreateAuctionRequest) returns (CreateAuctionResponse);
+  rpc GetAuction(GetAuctionRequest) returns (GetAuctionResponse);
+  rpc PlaceBid(PlaceBidRequest) returns (PlaceBidResponse);
+}
+
+message Auction {
+  string id = 1;
+  string account_id = 2;
+  string winner_id = 3;
+  string title = 4;
+  string description = 5;
+  string type = 6;
+  string status = 7;
+  int64 start_price = 8;
+  int64 current_price = 9;
+  int64 min_step = 10;
+  int64 reserve_price = 11;
+  google.protobuf.Timestamp start_at = 12;
+  google.protobuf.Timestamp end_at = 13;
+  google.protobuf.Timestamp created_at = 14;
+  google.protobuf.Timestamp updated_at = 15;
+}
+
+message CreateAuctionRequest {
+  string account_id = 1;
+  string title = 2;
+  string description = 3;
+  string type = 4;
+  int64 start_price = 5;
+  int64 min_step = 6;
+  int64 reserve_price = 7;
+  bytes settings = 8;
+  google.protobuf.Timestamp start_at = 9;
+  google.protobuf.Timestamp end_at = 10;
+}
+
+message CreateAuctionResponse {
+  Auction auction = 1;
+}
+
+message GetAuctionRequest {
+  string id = 1;
+}
+
+message GetAuctionResponse {
+  Auction auction = 1;
+}
+
+message PlaceBidRequest {
+  string auction_id = 1;
+  string account_id = 2;
+  int64 amount = 3;
+}
+
+message PlaceBidResponse {}

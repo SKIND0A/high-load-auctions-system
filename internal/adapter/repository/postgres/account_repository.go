@@ -26,7 +26,7 @@ func (r *AccountRepository) Create(ctx context.Context, account *entity.Account)
 	return nil
 }
 
-func (r *AccountRepository)GetByID (ctx context.Context, id string) (*entity.Account, error){
+func (r *AccountRepository) GetByID(ctx context.Context, id string) (*entity.Account, error){
 	query := `SELECT id, email, balance, lock_balance, create_at, update_at`
 
 	var acc entity.Account

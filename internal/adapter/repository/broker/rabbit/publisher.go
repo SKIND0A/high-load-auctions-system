@@ -26,18 +26,19 @@ type BidPublisher struct {
 func NewBidPublisher(amqpURL, queueName string) (*BidPublisher, error) {
 	conn, err := amqp.Dial(amqpURL)
 	if err != nil {
-		conn.Close()
 		return nil, fmt.Errorf("connect rabbitMQ: %w", err)
 	}
 
 	ch, err := conn.Channel()
 	if err != nil {
-		ch.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("channel for rabbitMQ: %w", err)
 	}
 
 	_, err = ch.QueueDeclare(queueName, true, false, false, false, nil)
 	if err != nil {
+		_ = ch.Close()
+		_ = conn.Close()
 		return nil, fmt.Errorf("declare queue: %w", err)
 	}
 	return &BidPublisher{conn: conn, ch: ch, queueName: queueName}, nil

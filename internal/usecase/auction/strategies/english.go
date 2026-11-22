@@ -2,7 +2,6 @@ package strategies
 
 import (
 	"encoding/json"
-	"errors"
 
 	"github.com/SKIND0A/high-load-auctions-system/internal/domain/entity"
 )
@@ -24,7 +23,7 @@ func (s *EnglishStrategy) ValidateSettings(rawSettings []byte) error {
 		return err
 	}
 	if eng_setting.Minstep <= 0 {
-		return errors.New("min step must be greater than zero")
+		return entity.ErrMinStepSmall
 	}
 	return nil
 }
@@ -37,7 +36,7 @@ func (s *EnglishStrategy) ValidateBid(auction *entity.Auction, bid *entity.Bid) 
 		minRequired = auction.CurrentPrice + auction.MinStep
 	}
 	if bid.Amount < minRequired {
-		return nil, ErrBidLow
+		return nil, entity.ErrBidLow
 	}
-	return &entity.AucStateUpdate{NewCurrentPrice: bid.Amount, NewWinnerID: &bid.AccountID, AuctionFinished: false,}, nil
+	return &entity.AucStateUpdate{NewCurrentPrice: bid.Amount, NewWinnerID: &bid.AccountID, AuctionFinished: false}, nil
 }

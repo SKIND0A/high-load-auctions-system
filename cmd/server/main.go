@@ -3,22 +3,32 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"os"
+	"os/signal"
+	"syscall"
 
+	grpcAdapter "github.com/SKIND0A/high-load-auctions-system/internal/adapter/grpc"
+	"github.com/SKIND0A/high-load-auctions-system/internal/adapter/repository/broker/rabbit"
 	postgresRepo "github.com/SKIND0A/high-load-auctions-system/internal/adapter/repository/postgres"
+	redisRepo "github.com/SKIND0A/high-load-auctions-system/internal/adapter/repository/redis"
 	"github.com/SKIND0A/high-load-auctions-system/internal/domain/entity"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction/strategies"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/logger"
+	auctionv1 "github.com/SKIND0A/high-load-auctions-system/pkg/pb/auction/v1"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/postgres"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/redis"
+	"google.golang.org/grpc"
 )
 
 func main() {
-	ctx := context.Background()
-	log := logger.New(nil)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 
+	log := logger.New(nil)
+// PostgreSQL
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
 		os.Getenv("DB_USER"),
@@ -34,27 +44,60 @@ func main() {
 	}
 	defer pool.Close()
 
+// Redis
+	redisAddr := os.Getenv("REDIS_ADDR")
+	redisPass := os.Getenv("REDIS_PASSWORD")
+
+	redisClient, err := redis.NewClient(ctx, redisAddr, redisPass, 0)
+	if err != nil {
+		log.Fatal(ctx, "failed to connect to redis", err)
+	}
+	defer redisClient.Close()
+
+// RabbitMQ
+	rabbitURL := os.Getenv("RABBITMQ_URL")
+	rabbitPublisher, err := rabbit.NewBidPublisher(rabbitURL, "bids_queue")
+	if err != nil {
+		log.Fatal(ctx, "failed to connect to rabbitmq", err)
+	}
+	defer rabbitPublisher.Close()
+
+// Репозитории, стратегии и UseCase
 	aucRepo := postgresRepo.NewAuctionRepository(pool)
 	accRepo := postgresRepo.NewAccountRepository(pool)
+	bidCache := redisRepo.NewBidRepository(redisClient)
 
 	strategyMap := map[entity.AuctionType]usecase.AucStrategy{
 		entity.AuctionTypeEnglish: strategies.NewEnglishStrategy(),
 	}
 
-	auctionService := auction.NewService(aucRepo, accRepo, strategyMap, log)
-	_ = auctionService
+	auctionService := auction.NewService(aucRepo, accRepo, bidCache, rabbitPublisher, strategyMap, log)
 
-	// REDIS
-	redisAddr := os.Getenv("REDIS_ADDR")
-	redisPass := os.Getenv("REDIS_PASSWORD")
-
-	redisClient, err := redis.NewClient(ctx, redisAddr,redisPass,0)
-	if err != nil{
-		log.Fatal(ctx, "failed connect to redis", err)
+// gRPC-сервер
+	grpcPort := os.Getenv("GRPC_PORT")
+	if grpcPort == "" {
+		grpcPort = "50051"
 	}
-	defer redisClient.Close()
-	_ = redisClient
 
-	
-	log.Info(ctx, "auction service initialized successfully")
+	lis, err := net.Listen("tcp", ":"+grpcPort)
+	if err != nil {
+		log.Fatal(ctx, "failed to listen tcp", err)
+	}
+
+	grpcServer := grpc.NewServer()
+	auctionServer := grpcAdapter.NewAuctionServer(auctionService, log)
+	auctionv1.RegisterAuctionServiceServer(grpcServer, auctionServer)
+
+	go func() {
+		log.Info(ctx, "gRPC server started", map[string]any{"port": grpcPort})
+		if err := grpcServer.Serve(lis); err != nil {
+			log.Fatal(ctx, "gRPC server failed", err)
+		}
+	}()
+
+// Остановка
+	<-ctx.Done()
+	log.Info(ctx, "shutting down gRPC server gracefully...")
+	grpcServer.GracefulStop()
+	log.Info(ctx, "server stopped")
 }

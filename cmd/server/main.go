@@ -28,7 +28,7 @@ func main() {
 	defer stop()
 
 	log := logger.New(nil)
-// PostgreSQL
+	// PostgreSQL
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
 		os.Getenv("DB_USER"),
@@ -44,7 +44,7 @@ func main() {
 	}
 	defer pool.Close()
 
-// Redis
+	// Redis
 	redisAddr := os.Getenv("REDIS_ADDR")
 	redisPass := os.Getenv("REDIS_PASSWORD")
 
@@ -54,7 +54,7 @@ func main() {
 	}
 	defer redisClient.Close()
 
-// RabbitMQ
+	// RabbitMQ
 	rabbitURL := os.Getenv("RABBITMQ_URL")
 	rabbitPublisher, err := rabbit.NewBidPublisher(rabbitURL, "bids_queue")
 	if err != nil {
@@ -62,7 +62,7 @@ func main() {
 	}
 	defer rabbitPublisher.Close()
 
-// Репозитории, стратегии и UseCase
+	// Репозитории, стратегии и UseCase
 	aucRepo := postgresRepo.NewAuctionRepository(pool)
 	accRepo := postgresRepo.NewAccountRepository(pool)
 	bidCache := redisRepo.NewBidRepository(redisClient)
@@ -73,7 +73,7 @@ func main() {
 
 	auctionService := auction.NewService(aucRepo, accRepo, bidCache, rabbitPublisher, strategyMap, log)
 
-// gRPC-сервер
+	// gRPC-сервер
 	grpcPort := os.Getenv("GRPC_PORT")
 	if grpcPort == "" {
 		grpcPort = "50051"
@@ -95,7 +95,7 @@ func main() {
 		}
 	}()
 
-// Остановка
+	// Остановка
 	<-ctx.Done()
 	log.Info(ctx, "shutting down gRPC server gracefully...")
 	grpcServer.GracefulStop()

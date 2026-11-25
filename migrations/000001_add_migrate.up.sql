@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS accounts(
     email VARCHAR(91) UNIQUE NOT NULL, 
     balance BIGINT DEFAULT 0 CHECK(balance >= 0),
     lock_balance BIGINT DEFAULT 0 CHECK(lock_balance >= 0),
-    create_at TIMESTAMPTZ DEFAULT NOW(),
-    update_at TIMESTAMPTZ DEFAULT NOW()
+    created_at TIMESTAMPTZ DEFAULT NOW(),
+    updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS auctions(
@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS auctions(
     start_at TIMESTAMPTZ NOT NULL,
     end_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT valid_auction_dates CHECK (end_at > start_at)
 );
 

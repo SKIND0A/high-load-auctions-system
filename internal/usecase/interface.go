@@ -11,6 +11,7 @@ import (
 type AccountRepository interface {
 	Create(ctx context.Context, account *entity.Account) error
 	GetByID(ctx context.Context, id string) (*entity.Account, error)
+	GetByEmail(ctx context.Context, email string) (*entity.Account, error)
 }
 
 type AuctionRepository interface {
@@ -32,4 +33,14 @@ type BidCacheRepositry interface {
 
 type BidEventPublish interface {
 	PublishBidPlaced(ctx context.Context, event rabbit.BidPlacedEvent) error
+}
+
+type TokenManager interface {
+	GenerateToken(AccountID string) (string, error)
+	ParseToken(tokenStr string) (string, error)
+}
+
+type AuthUseCase interface{
+	Register(ctx context.Context, email, password string) (string, string, error)
+	Login(ctx context.Context, email, password string) (string, string, error)
 }

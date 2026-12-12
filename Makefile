@@ -33,3 +33,12 @@ down:
 
 force:
 	migrate -path $(MIGRATIONS_DIR) -database "$(DB_URL)" force $(ARGS)
+
+.PHONY: proto
+
+proto:
+	protoc -I api/proto \
+		--go_out=pkg/pb --go_opt=paths=source_relative \
+		--go-grpc_out=pkg/pb --go-grpc_opt=paths=source_relative \
+		api/proto/auction/v1/auction.proto \
+		api/proto/auction/v1/auth.proto

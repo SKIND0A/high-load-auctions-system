@@ -10,6 +10,7 @@ import (
 	"github.com/SKIND0A/high-load-auctions-system/internal/adapter/repository/redis"
 	"github.com/SKIND0A/high-load-auctions-system/internal/domain/entity"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase"
+	"github.com/SKIND0A/high-load-auctions-system/pkg/auth"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/logger"
 	"github.com/google/uuid"
 )
@@ -21,6 +22,7 @@ type Service struct {
 	log          logger.Logger
 	bidCache     usecase.BidCacheRepositry
 	bidPublisher usecase.BidEventPublish
+	tokenManager usecase.TokenManager
 }
 
 func NewService(
@@ -28,6 +30,7 @@ func NewService(
 	accRepo usecase.AccountRepository,
 	bidCache usecase.BidCacheRepositry,
 	bidPublisher usecase.BidEventPublish,
+	tokenManager usecase.TokenManager,
 	strategies map[entity.AuctionType]usecase.AucStrategy,
 	log logger.Logger,
 ) *Service {
@@ -36,6 +39,7 @@ func NewService(
 		accRepo:      accRepo,
 		bidCache:     bidCache,
 		bidPublisher: bidPublisher,
+		tokenManager: tokenManager,
 		strategies:   strategies,
 		log:          log,
 	}
@@ -134,4 +138,74 @@ func (s *Service) PlaceBid(ctx context.Context, auctionID string, accountID stri
 	s.log.Info(ctx, "event sending")
 
 	return nil
+}
+
+func (s *Service) Register(ctx context.Context, email, password string) (string, string, error) {
+	if email == "" {
+		return "", "", entity.ErrEmailEmpty
+	}
+	if len(email) < 6 {
+		return "", "", entity.ErrEmailStringLow
+	}
+	if len(password) < 8 {
+		return "", "", fmt.Errorf("password low")
+	}
+
+	_, err := s.accRepo.GetByEmail(ctx, email)
+	if err != nil {
+		if  errors.Is(err, entity.ErrEmailAlreadyExists) {
+			return "", "", fmt.Errorf("email already exist: %w", entity.ErrEmailAlreadyExists)
+		} else {
+			return "", "", fmt.Errorf("account not found: %w", err)
+		}
+	}
+
+	hash, err := auth.CreateHashPassword(password)
+	if err != nil {
+		return "", "", fmt.Errorf("create hash: %w", err)
+	}
+
+	account := entity.Account{
+		ID:           uuid.New().String(),
+		Email:        email,
+		PasswordHash: string(hash),
+		Balance:      0,
+	}
+
+	err = s.accRepo.Create(ctx, &account)
+	if err != nil {
+		return "", "", fmt.Errorf("create account: %w", err)
+	}
+
+	token, err := s.tokenManager.GenerateToken(account.ID)
+	if err != nil {
+		return "", "", fmt.Errorf("genetate token: %w", err)
+	}
+
+	s.log.Info(ctx, "user register", map[string]any{"account_id": account.ID})
+
+	return token, account.ID, nil
+}
+
+func (s *Service) Login(ctx context.Context, email, password string) (string, string, error) {
+	account, err := s.accRepo.GetByEmail(ctx, email)
+	if err != nil {
+		if errors.Is(err, entity.ErrAccountNotFound) {
+			return "", "", entity.ErrInvalidCredentials
+		} else {
+			return "", "", fmt.Errorf("account not found: %w", err)
+		}
+	}
+
+	if !auth.CheckPassword(password, account.PasswordHash) {
+		return "", "", entity.ErrInvalidCredentials
+	}
+
+	token, err := s.tokenManager.GenerateToken(account.ID)
+	if err != nil {
+		return "", "", fmt.Errorf("genetate token: %w", err)
+	}
+	s.log.Info(ctx, "user logged in", map[string]any{"account_ID": account.ID})
+
+	return token, account.ID, nil
 }

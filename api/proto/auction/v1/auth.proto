@@ -1,0 +1,27 @@
+syntax = "proto3";
+
+package auction.v1;
+
+option go_package = "github.com/SKIND0A/high-load-auctions-system/pkg/pb/auction/v1;auctionv1";
+
+import "google/protobuf/timestamp.proto";
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (AuthResponse);
+  rpc Login(LoginRequest) returns (AuthResponse);
+}
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+message AuthResponse {
+  string access_token = 1;
+  string account_id = 2;
+}

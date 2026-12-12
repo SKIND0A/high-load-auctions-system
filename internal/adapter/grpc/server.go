@@ -1,9 +1,8 @@
-package grpc
+package adapter
 
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/SKIND0A/high-load-auctions-system/internal/domain/entity"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction"
@@ -54,11 +53,16 @@ func toProtoAuction(auc *entity.Auction) *auctionv1.Auction {
 }
 
 func (s *AuctionServer) CreateAuction(ctx context.Context, req *auctionv1.CreateAuctionRequest) (*auctionv1.CreateAuctionResponse, error) {
+	accountID, ok := AccountIDFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "account id not found in context")
+	}
+
 	input := auction.CreateAuctionInput{
-		AccountID:    req.GetAccountId(),
+		AccountID:    accountID,
 		Title:        req.GetTitle(),
 		Description:  req.GetDescription(),
-		Type: entity.AuctionType(req.GetType()),
+		Type:         entity.AuctionType(req.GetType()),
 		StartPrice:   req.GetStartPrice(),
 		CurrentPrice: 0,
 		MinStep:      req.GetMinStep(),
@@ -70,12 +74,17 @@ func (s *AuctionServer) CreateAuction(ctx context.Context, req *auctionv1.Create
 
 	auc, err := s.service.CreateAuction(ctx, input)
 	if err != nil {
-		if errors.Is(err, entity.ErrAuctionNotFound) {
-			s.log.Error(ctx, "create auction failed", err)
-			return nil, fmt.Errorf("invalid create auction: %w", err)
+		switch {
+		case errors.Is(err, entity.ErrAccountNotFound):
+			return nil, status.Error(codes.NotFound, err.Error())
+		case errors.Is(err, entity.ErrUnsupportedAuctionType):
+			return nil, status.Error(codes.InvalidArgument, err.Error())
+		default:
+			s.log.Error(ctx, "create auction failed", err, map[string]any{
+				"account_id": accountID,
+			})
+			return nil, status.Error(codes.Internal, "internal server error")
 		}
-		s.log.Error(ctx, "get aution failed", err)
-		return nil, status.Error(codes.Internal, "internal server error")
 	}
 	return &auctionv1.CreateAuctionResponse{Auction: toProtoAuction(auc)}, nil
 }
@@ -92,9 +101,14 @@ func (s *AuctionServer) GetAuction(ctx context.Context, req *auctionv1.GetAuctio
 	return &auctionv1.GetAuctionResponse{Auction: toProtoAuction(auc)}, nil
 }
 
-func (s *AuctionServer) PlaceBid(ctx context.Context, req *auctionv1.PlaceBidRequest) (*auctionv1.PlaceBidResponse, error){
-	err := s.service.PlaceBid(ctx, req.GetAuctionId(), req.GetAccountId(), req.GetAmount()); if err != nil{
-		if errors.Is(err, entity.ErrMinStepSmall){
+func (s *AuctionServer) PlaceBid(ctx context.Context, req *auctionv1.PlaceBidRequest) (*auctionv1.PlaceBidResponse, error) {
+	accountID, ok := AccountIDFromContext(ctx)
+	if !ok {
+		return nil, status.Error(codes.Unauthenticated, "account id not found in context")
+	}
+	err := s.service.PlaceBid(ctx, req.GetAuctionId(), accountID, req.GetAmount())
+	if err != nil {
+		if errors.Is(err, entity.ErrMinStepSmall) {
 			return nil, status.Error(codes.InvalidArgument, err.Error())
 		}
 		s.log.Error(ctx, "place bid failed", err)

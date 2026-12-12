@@ -16,6 +16,7 @@ import (
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction"
 	"github.com/SKIND0A/high-load-auctions-system/internal/usecase/auction/strategies"
+	"github.com/SKIND0A/high-load-auctions-system/pkg/auth"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/logger"
 	auctionv1 "github.com/SKIND0A/high-load-auctions-system/pkg/pb/auction/v1"
 	"github.com/SKIND0A/high-load-auctions-system/pkg/postgres"
@@ -28,6 +29,7 @@ func main() {
 	defer stop()
 
 	log := logger.New(nil)
+
 	// PostgreSQL
 	dsn := fmt.Sprintf(
 		"postgres://%s:%s@%s:%s/%s?sslmode=disable",
@@ -62,6 +64,13 @@ func main() {
 	}
 	defer rabbitPublisher.Close()
 
+	// JWT и безопасность
+	secret := os.Getenv("JWT_KEY")
+	if secret == "" {
+		log.Fatal(ctx, "JWT_SECRET is not set", nil)
+	}
+	tokenManager := auth.NewTokenManager(secret)
+
 	// Репозитории, стратегии и UseCase
 	aucRepo := postgresRepo.NewAuctionRepository(pool)
 	accRepo := postgresRepo.NewAccountRepository(pool)
@@ -71,9 +80,10 @@ func main() {
 		entity.AuctionTypeEnglish: strategies.NewEnglishStrategy(),
 	}
 
-	auctionService := auction.NewService(aucRepo, accRepo, bidCache, rabbitPublisher, strategyMap, log)
+	auctionService := auction.NewService(aucRepo, accRepo, bidCache, rabbitPublisher, tokenManager, strategyMap, log)
+	//authService := adapter.NewAuctionServer(auctionService, log)
 
-	// gRPC-сервер
+	// gRPC-сервер и хендлеры
 	grpcPort := os.Getenv("GRPC_PORT")
 	if grpcPort == "" {
 		grpcPort = "50051"
@@ -84,9 +94,15 @@ func main() {
 		log.Fatal(ctx, "failed to listen tcp", err)
 	}
 
-	grpcServer := grpc.NewServer()
+	grpcServer := grpc.NewServer(
+		grpc.UnaryInterceptor(grpcAdapter.AuthInterceptor(tokenManager)),
+	)
+
 	auctionServer := grpcAdapter.NewAuctionServer(auctionService, log)
+	authServer := grpcAdapter.NewAuthServer(auctionService, log)
+
 	auctionv1.RegisterAuctionServiceServer(grpcServer, auctionServer)
+	auctionv1.RegisterAuthServiceServer(grpcServer, authServer)
 
 	go func() {
 		log.Info(ctx, "gRPC server started", map[string]any{"port": grpcPort})

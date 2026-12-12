@@ -31,7 +31,6 @@ message Auction {
 }
 
 message CreateAuctionRequest {
-  string account_id = 1;
   string title = 2;
   string description = 3;
   string type = 4;

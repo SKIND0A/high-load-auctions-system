@@ -11,4 +11,13 @@ var (
 
 	ErrAuctionNotFound = errors.New("auction not found")
 	ErrAccountNotFound = errors.New("account not found")
+
+	ErrInvalidCredentials = errors.New("invalid credentials")
+	ErrEmailAlreadyExists = errors.New("email already exists")
+	ErrUnauthenticated = errors.New("unauthenticated")
+
+	ErrEmailEmpty = errors.New("email string empty")
+	ErrEmailStringLow = errors.New("email string low")
+
+	ErrPasswordStringLow = errors.New("password string low")
 )
